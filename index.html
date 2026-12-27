@@ -9,7 +9,7 @@
 <div class="line"><label class="grow">ポケモン名・図鑑番号<input id="name" list="names" autocomplete="off" placeholder="ひらがな・カタカナ・番号" required></label><datalist id="names"></datalist>
 <label>レベル<select id="level"></select></label><button>差別化を調べる</button></div>
 <div class="examples"><small>検索例　</small><a href="?id=25">ピカチュウ</a><a href="?id=133">イーブイ</a><a href="?id=235">ドーブル</a></div>
-<details id="settings"><summary>比較から外すポケモンを指定</summary><label>採用済みのポケモン（読点または空白で区切る）<input id="omit" placeholder="例　カビゴン、パルシェン"></label><small>入力後に「差別化を調べる」を押してください。進化先を除いた比較に反映します。</small></details>
+<details id="settings"><summary>比較から外すポケモンを指定</summary><label>採用済みのポケモン（読点または空白で区切る）<input id="omit" placeholder="例　カビゴン、パルシェン"></label><small>入力後に「差別化を調べる」を押してください。指定した種は「進化先を除いた比較」と「競合との違い」から外れます。</small></details>
 <div id="err" role="alert"></div></form>
 <div id="out"></div></main>
 <footer>非公式の対戦研究用ツール　·　初版 1.0
@@ -62,6 +62,11 @@ function legal(p,a,l){return p.l<=l&&a.every(m=>p.set.has(m))&&!p.r.some(([b,h])
 function covers(p,q,l){return q.l<=l&&p.m.every(m=>q.set.has(m))&&!q.r.some(([a,h])=>h>l&&legal(p,a,l))}
 function superior(p,q,l){return p.type===q.type&&(!items[p.i]||items[p.i]===items[q.i])&&p.b.every((v,i)=>q.b[i]>=v)&&covers(p,q,l)&&(p.b.some((v,i)=>q.b[i]>v)||!covers(q,p,l)||!!items[q.i]&&!items[p.i])}
 function pool(p,l,skip=[],evo=true,dog=true){return P.filter(q=>q!==p&&q.l<=l&&!skip.includes(q)&&(!evo||!q.anc.includes(p.i))&&(dog||q.i!==235))}
+// Direct comparisons include descendants. The uniqueness pool still excludes them.
+function rivals(p,l,skip=[]){
+ const eligible=pool(p,l,skip,false);
+ return [...eligible.filter(q=>q.anc.includes(p.i)),...rank(p,eligible.filter(q=>!q.anc.includes(p.i)))];
+}
 function rank(p,Q){return Q.slice().sort((a,b)=>score(b)-score(a)||a.i-b.i)
  function score(q){return (q.type===p.type?10000:0)+q.t.filter(t=>p.t.includes(t)).length*500+p.m.filter(m=>q.set.has(m)).length*2+q.b.filter((v,i)=>v>=p.b[i]).length}}
 function extend(p,a,m,l){
@@ -110,7 +115,7 @@ function damage(p,q,m,l,dl,held,defHeld=false){
 const $=id=>document.getElementById(id), names=a=>a.map(p=>p.n).join('、')||'該当なし',move=m=>M[m][0],list=a=>a.map(move).join('、')||'なし',tag=(v,c='')=>'<span class="tag '+c+'">'+v+'</span>',options=a=>a.map(p=>'<option value="'+p.i+'">'+p.n+'</option>').join(''),levels=[50,51,52,53,54,55].map(l=>'<option>'+l+'</option>').join(''),html=(id,s)=>$(id).innerHTML=s;
 html('names',P.map(p=>'<option value="'+p.n+'"></option>').join(''));html('level',levels);
 function render(p,l,skip,focus){
- const all=pool(p,l,[],false),sup=all.filter(q=>superior(p,q,l)),ev=P.filter(q=>q.anc.includes(p.i)),Q=pool(p,l,skip),S=Q.filter(q=>q.type===p.type),ranked=rank(p,Q),type=p.t.map(t=>types[t]).join('・');
+ const all=pool(p,l,[],false),sup=all.filter(q=>superior(p,q,l)),ev=P.filter(q=>q.anc.includes(p.i)),Q=pool(p,l,skip),S=Q.filter(q=>q.type===p.type),ranked=rivals(p,l,skip),family=ranked.filter(q=>q.anc.includes(p.i)),type=p.t.map(t=>types[t]).join('・');
  let resist=Object.keys(types).filter(t=>eff(p,t)<1),best=labels.filter((_,i)=>Q.length&&Q.every(q=>q.b[i]<p.b[i])),top=labels.filter((_,i)=>S.length&&S.every(q=>q.b[i]<p.b[i]));
  let rare=p.m.filter(m=>Q.every(q=>!q.set.has(m))),stab=p.m.filter(m=>M[m][3]!=='Status'&&p.t.includes(M[m][1])&&!Q.some(q=>q.t.includes(M[m][1])&&q.set.has(m)));
  let rules=p.r.filter(([a,h])=>h>l&&a.every(x=>p.set.has(x)));
@@ -131,8 +136,9 @@ function render(p,l,skip,focus){
  <p>特攻・素早さが両方同等以上　${names(Q.filter(q=>q.b[3]>=p.b[3]&&q.b[5]>=p.b[5]))}</p>
  <p>HP×防御・HP×特防の実数値と高い方の攻撃実数値がすべて同等以上　${names(Q.filter(q=>{let a=stats(p,l),b=stats(q,l);return [2,4].every(i=>b[0]*b[i]>=a[0]*a[i])&&Math.max(b[1],b[3])>=Math.max(a[1],a[3])}))}</p></details>
  </div></section>
- <div class="grid"><article><h2>競合との違い</h2><label>比較相手（同タイプ・共通技を優先）<select id="rival">${options(ranked)}</select></label><div id="diff"></div></article>
- <article><h2>唯一の技構成</h2>
+ <div class="grid"><article><h2>競合との違い</h2><label>比較相手<select id="rival" aria-describedby="rivalHint">${family.map(q=>'<option value="'+q.i+'">'+q.n+'（進化先）</option>').join('')}${options(ranked.slice(family.length))}</select></label>
+ <p id="rivalHint" class="note">${family.length?'直接比較では進化先を先頭に表示します。':'同タイプ・共通技が多い相手を優先します。'}${ev.filter(q=>q.l>l).map(q=>q.n+'はLv.'+q.l+'から比較できます。').join('')}${skip.length?'指定除外　'+names(skip):''}</p><div id="diff"></div></article>
+ <article><h2>唯一の技構成</h2><p class="note">直接比較とは別に判定します。「進化先・指定除外も含む全種」以外では進化先と指定した種を除きます。</p>
  <label>比較範囲<select id="scope"><option value="same" ${S.length?'':'disabled'}>同タイプ（他${S.length}種）</option><option value="all" ${S.length?'':'selected'}>全タイプ（他${Q.length}種）</option><option value="nodog">全タイプからドーブルを除外</option><option value="full">進化先・指定除外も含む全種</option></select></label>
  <div id="sets"></div>
  <details><summary>技を指定して再現できる相手を検索</summary><div id="pick">${[1,2,3,4].map(i=>'<label>技'+i+'<select><option value="">未指定</option>'+p.m.map(m=>'<option value="'+m+'">'+move(m)+'</option>').join('')+'</select></label>').join('')}</div><p role="status" id="check"></p></details></article></div>
@@ -151,7 +157,9 @@ function render(p,l,skip,focus){
  function compare(){
  const q=find($('rival').value),delta=p.b.map((x,i)=>x-q.b[i]),only=p.m.filter(m=>!q.set.has(m)),both=q.r.filter(([a,h])=>h>l&&legal(p,a,l));
  const bars=(v,c)=>v+'<div class="track"><span class="bar '+c+'" style="width:'+v/255*100+'%"></span></div>';
- html('diff',`<p class="under">${q.n}が覚えない技</p>${only.map(m=>tag(move(m))).join('')||'なし'}
+ html('diff',`<h3 class="under">${p.n}と${q.n}の比較</h3>
+ ${items[p.i]||items[q.i]?'<p>専用道具<br>'+p.n+'　'+(items[p.i]||'なし')+'<br>'+q.n+'　'+(items[q.i]||'なし')+'</p>':''}
+ <p>${p.n}が覚えて${q.n}が覚えない技</p>${only.map(m=>tag(move(m))).join('')||'なし'}
  <details><summary>相手だけが覚える技と両立の差</summary><p>${list(q.m.filter(m=>!p.set.has(m)))}</p>共通技のうち${p.n}だけが両立可能　${both.map(([a])=>a.map(move).join('＋')).join('、')||'なし'}</details>
  <table><caption>種族値の比較</caption><thead><tr><th>能力</th><th>${p.n}</th><th>${q.n}</th><th>差</th></tr></thead><tbody>${labels.map((v,i)=>'<tr><th scope="row">'+v+'</th><td>'+bars(p.b[i],'')+'</td><td>'+bars(q.b[i],'alt')+'</td><td>'+(delta[i]>0?'+':'')+delta[i]+'</td></tr>').join('')}</tbody></table>
  <small>差は${p.n}を基準に表示。数値差の実例は「実戦で変わること」で確認できます。</small>`);

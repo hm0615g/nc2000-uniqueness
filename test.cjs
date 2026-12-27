@@ -4,6 +4,14 @@ new Function(src);
 new Function('assert',src.split('const $=')[0]+String.raw`
 const p=find('けーしー'),q=find('バリヤード');
 assert.equal(p.i,63);
+const chansey=find('ラッキー'),blissey=find('ハピナス');
+assert.equal(rivals(chansey,50)[0],blissey);
+assert(!pool(chansey,50).includes(blissey));
+assert(!rivals(chansey,50,[blissey]).includes(blissey));
+assert.deepEqual(rivals(p,50).slice(0,3).map(x=>x.i),[64,65,122]);
+assert.deepEqual(rivals(find('イーブイ'),50).slice(0,5).map(x=>x.i),[134,135,136,196,197]);
+assert(!rivals(find('ハクリュー'),54).includes(find('カイリュー')));
+assert.equal(rivals(find('ハクリュー'),55)[0],find('カイリュー'));
 assert.equal(P.length,251);
 assert.equal(P.filter(x=>x.l<=55).length,246);
 assert.deepEqual(pool(p,50,[],false).filter(x=>superior(p,x,50)).map(x=>x.i),[64,65]);
