@@ -12,7 +12,7 @@
 <details id="settings"><summary>比較から外すポケモンを指定</summary><label>採用済みのポケモン（読点または空白で区切る）<input id="omit" placeholder="例　カビゴン、パルシェン"></label><small>入力後に「差別化を調べる」を押してください。指定した種は「進化先を除いた比較」と「競合との違い」から外れます。</small></details>
 <div id="err" role="alert"></div></form>
 <div id="out"></div></main>
-<footer>非公式の対戦研究用ツール　·　1.2
+<footer>非公式の対戦研究用ツール　·　1.2.1
 <details><summary>判定基準・データ出典</summary>
 <p>同タイプは複合タイプまで完全一致。上位互換候補は同レベルで全種族値が同等以上、対象の全合法技セットを再現でき、対象の専用道具にも対応し、いずれかで優れる種です。低速や低HPの利点、性別、個体値、努力レベル制限、めざめるパワーのタイプ、チームの合計レベルや道具重複は判定外です。採用を必須とする判定ではありません。</p>
 <p>技の合法性は城の種別習得リスト、最低レベル、2・3技の禁止条件、一撃必殺技3種の除外に基づきます。進化は第2世代の範囲。技名は現行の日本語表記を含みます。計算は端末内で行います。</p>
@@ -55,8 +55,11 @@ for(const p of P){
  p.anc=[];
  for(let i=p.parent;i&&i<=251;i=P[i-1].parent)p.anc.push(i);
 }
-function norm(s){return String(s).normalize('NFKC').trim().toLowerCase().replace(/[ぁ-ゖ]/g,x=>String.fromCharCode(x.charCodeAt(0)+96)).replace(/^ケーシー$/,'ケーシィ')}
-function find(s){let v=norm(s);return P.find(p=>p.k===v||norm(p.n)===v||p.i===Number(v))}
+function norm(s){return String(s).normalize('NFKC').trim().toLowerCase().replace(/[ぁ-ゖ]/g,x=>String.fromCharCode(x.charCodeAt(0)+96))}
+function find(s){let v=norm(s);const exact=P.find(p=>p.k===v||norm(p.n)===v||p.i===Number(v));
+ if(exact||!v.endsWith('ー'))return exact;
+ const variants=P.filter(p=>norm(p.n).replace(/ィ$/,'ー')===v);
+ return variants.length===1?variants[0]:undefined}
 function legal(p,a,l){return p.l<=l&&a.every(m=>p.set.has(m))&&!p.r.some(([b,h])=>h>l&&b.every(m=>a.includes(m)))}
 // If a legal set fails on q, either a single move or a forbidden subset witnesses it.
 function covers(p,q,l){return q.l<=l&&p.m.every(m=>q.set.has(m))&&!q.r.some(([a,h])=>h>l&&legal(p,a,l))}
@@ -91,7 +94,7 @@ function* unique(p,Q,l,max,mode='rare'){
  if(!Q.length||Q.some(q=>covers(p,q,l)))return;
  const owners=new Map(p.m.map(m=>[m,Q.filter(q=>q.set.has(m))]));
  const practical=mode==='usage';
- const moves=practical?p.m.filter(m=>m!=='teleport').sort(usageOrder):p.m.slice().sort((x,y)=>owners.get(x).length-owners.get(y).length);
+ const moves=practical?p.m.slice().sort(usageOrder):p.m.slice().sort((x,y)=>owners.get(x).length-owners.get(y).length);
  const split=practical?moves.filter(m=>popularity(m)>0).length:moves.length;
  let wanted=0;
  function* walk(start,a,R,size){
@@ -112,13 +115,8 @@ function* unique(p,Q,l,max,mode='rare'){
  for(wanted=0;wanted<=Math.min(max,moves.length-split);wanted++){
   for(let n=Math.max(1,wanted);n<=max;n++)yield* walk(0,[],Q,n)
  }
- if(practical&&p.set.has('teleport')){
-  // Teleport is absent from both samples and has no ordinary trainer-battle role.
-  const R=owners.get('teleport');
-  if(!R.length)yield ['teleport'];
-  else for(wanted=0;wanted<max;wanted++)for(let n=Math.max(2,wanted+1);n<=max;n++)yield* walk(0,['teleport'],R,n)
- }
 }
+function strongest(moves){return moves.slice().sort((a,b)=>M[b][2]-M[a][2]||M[a][0].localeCompare(M[b][0],'ja'))[0]||''}
 function stats(p,l,held=false){
  return p.b.map((x,i)=>{
  let v=Math.floor((2*x+93)*l/100)+(i?5:l+10);
@@ -171,7 +169,7 @@ function render(p,l,skip,focus){
  <article><h2>唯一の技構成</h2><p class="note">直接比較とは別に判定します。「進化先・指定除外も含む全種」以外では進化先と指定した種を除きます。</p>
  <label>比較範囲<select id="scope"><option value="same" ${S.length?'':'disabled'}>同タイプ（他${S.length}種）</option><option value="all" ${S.length?'':'selected'}>全タイプ（他${Q.length}種）</option><option value="nodog">全タイプからドーブルを除外</option><option value="full">進化先・指定除外も含む全種</option></select></label>
  <label>技構成の並び順<select id="sortSets"><option value="usage">城の使用・採用実績順</option><option value="rare">技数・習得種の少ない順（従来）</option></select></label>
- <details><summary>実績順の根拠と集計範囲</summary>城の対戦ログ100戦（2026年12月23～27日、日本時間）から、相手側が技を使った試合数とAlphaRedの手持ち6匹にその技があった試合数を足しています。各側で1戦につき1回まで。全種共通の技単位の集計で、構成自体の採用率や勝率は示しません。未観測の技が少ない構成、次に技数が少ない構成を優先し、同条件なら実績の多い技から順に比較します。テレポートを含む構成は最後です。</details>
+ <details><summary>実績順の根拠と集計範囲</summary>城の対戦ログ100戦（2026年12月23～27日、日本時間）から、相手側が技を使った試合数とAlphaRedの手持ち6匹にその技があった試合数を足しています。各側で1戦につき1回まで。全種共通の技単位の集計で、構成自体の採用率や勝率は示しません。未観測の技が少ない構成、次に技数が少ない構成を優先し、同条件なら実績の多い技から順に比較します。</details>
  <div id="sets"></div>
  <details><summary>技を指定して再現できる相手を検索</summary><div id="pick">${[1,2,3,4].map(i=>'<label>技'+i+'<select><option value="">未指定</option>'+p.m.map(m=>'<option value="'+m+'">'+move(m)+'</option>').join('')+'</select></label>').join('')}</div><p role="status" id="check"></p></details></article></div>
  <section><h2>実戦で変わること</h2><div id="battle"></div></section>
@@ -234,12 +232,12 @@ function battle(p,q,l){
  html('battle',`<div class="line"><label>共通の攻撃技（五十音順）<select id="attack">${moves.map(m=>'<option value="'+m+'">'+move(m)+'</option>').join('')||'<option value="">該当なし</option>'}</select></label>
  <label>対戦相手のレベル<select id="dl">${levels}</select></label>
  <label><input id="held" type="checkbox" ${items[p.i]||items[q.i]?'checked':'disabled'}> 専用道具を各自に適用</label></div>
- <p class="note">共通技の初期選択はサイコキネシス、共通でなければ威力が最も高い技です。</p>
+ <p class="note">共通技は威力が最も高い技を初期選択します。同威力なら技名順です。</p>
  <p class="note">${[p,q].filter(x=>items[x.i]).map(x=>x.n+'　'+items[x.i]).join(' ／ ')}</p>
  <div id="examples" aria-live="polite"></div>
  <details><summary>計算の前提と対象外の効果</summary>個体値15、努力レベル63の理論値。道具は比較する2種のみ。通常命中・非急所・天候なし、壁、状態異常、回復、追加効果、反動を無視。通常威力の単発ダメージを繰り返した場合の最少～確定の攻撃回数を示します。じばく等の再使用可否や、技ごとの発動条件は考慮しません。めざめるパワー・連続技・固定ダメージ等を除外。相手と同種の対面も含めます。先手は優先度が同じ場合。実戦での勝敗は判定しません。</details>`);
  $('dl').value=l;
- $('attack').value=moves.includes('psychic')?'psychic':moves.slice().sort((a,b)=>M[b][2]-M[a][2])[0]||'';
+ $('attack').value=strongest(moves);
  function run(){
  const m=$('attack').value,dl=+$('dl').value,h=$('held').checked,V=P.filter(v=>v.l<=dl),s=stats(p,l)[5],t=stats(q,l)[5];
  const order=x=>x>0?'先手':x<0?'後手':'同速',speed=V.filter(v=>order(s-stats(v,dl)[5])!==order(t-stats(v,dl)[5]));
@@ -256,7 +254,6 @@ function battle(p,q,l){
  ${m?'<h3 class="under">'+move(m)+'で最少または確定の攻撃回数が変わる相手　'+rows.length+'種</h3>'+(rows.length?show(rows.slice(0,4)):'')+(rows.length>4?'<details><summary>残り'+(rows.length-4)+'種</summary>'+show(rows.slice(4))+'</details>':'')+'<details><summary>攻撃回数が変わらない相手 '+other.length+'種</summary>'+show(other)+'</details>':'共通の計算対象技がありません。'}`)
  const threats=V.filter(x=>x.m.some(regular));
  $('examples').insertAdjacentHTML('beforeend','<details><summary>被ダメージ・確定耐えを比較</summary><div class="line"><label>攻撃側<select id="foe">'+options(threats)+'</select></label><label>攻撃技（威力順）<select id="incoming"></select></label></div><div id="survive" role="status"></div><small>攻撃側の持ち物なし。比較する2種は専用道具の設定を反映します。</small></details>');
- $('foe').value=143;
  function incoming(){
  const v=find($('foe').value);
  const a=v.m.filter(regular).sort((a,b)=>M[b][2]-M[a][2]);

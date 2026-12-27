@@ -17,7 +17,21 @@ assert.deepEqual(rivals(shell,50,[],'dex').slice(0,4).map(x=>x.i),[91,1,2,3]);
 const practical=[...unique(shell,water,50,4,'usage')];
 assert.deepEqual(practical.slice(0,2),[['selfdestruct'],['explosion']]);
 assert.equal(practical.length,72);
-assert.equal(practical.findIndex(a=>a.includes('teleport')),67);
+function byEvidence(a,b){
+ const missing=x=>x.filter(m=>!popularity(m)).length;
+ const group=missing(a)-missing(b)||a.length-b.length;
+ if(group)return group;
+ for(let i=0;i<a.length;i++){const diff=usageOrder(a[i],b[i]);if(diff)return diff}
+ return 0
+}
+const expected=[...unique(shell,water,50,4)].map(a=>a.sort(usageOrder)).sort(byEvidence);
+assert.deepEqual(practical,expected);
+assert.equal(strongest([]),'');
+for(const x of P){
+ const moves=x.m.filter(regular);
+ if(moves.length)assert.equal(M[strongest(moves)][2],Math.max(...moves.map(m=>M[m][2])));
+}
+
 function canonical(sets){return sets.map(a=>a.slice().sort().join(',')).sort()}
 assert.deepEqual(canonical(practical),canonical([...unique(shell,water,50,4)]));
 for(const [id,l] of [[63,50],[90,55],[120,50],[133,50],[25,55]]){
