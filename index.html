@@ -12,7 +12,7 @@
 <details id="settings"><summary>比較から外すポケモンを指定</summary><label>採用済みのポケモン（読点または空白で区切る）<input id="omit" placeholder="例　カビゴン、パルシェン"></label><small>入力後に「差別化を調べる」を押してください。指定した種は「進化先を除いた比較」と「競合との違い」から外れます。</small></details>
 <div id="err" role="alert"></div></form>
 <div id="out"></div></main>
-<footer>非公式の対戦研究用ツール　·　1.2.1
+<footer>非公式の対戦研究用ツール　·　1.3
 <details><summary>判定基準・データ出典</summary>
 <p>同タイプは複合タイプまで完全一致。上位互換候補は同レベルで全種族値が同等以上、対象の全合法技セットを再現でき、対象の専用道具にも対応し、いずれかで優れる種です。低速や低HPの利点、性別、個体値、努力レベル制限、めざめるパワーのタイプ、チームの合計レベルや道具重複は判定外です。採用を必須とする判定ではありません。</p>
 <p>技の合法性は城の種別習得リスト、最低レベル、2・3技の禁止条件、一撃必殺技3種の除外に基づきます。進化は第2世代の範囲。技名は現行の日本語表記を含みます。計算は端末内で行います。</p>
@@ -65,6 +65,22 @@ function legal(p,a,l){return p.l<=l&&a.every(m=>p.set.has(m))&&!p.r.some(([b,h])
 function covers(p,q,l){return q.l<=l&&p.m.every(m=>q.set.has(m))&&!q.r.some(([a,h])=>h>l&&legal(p,a,l))}
 function superior(p,q,l){return p.type===q.type&&(!items[p.i]||items[p.i]===items[q.i])&&p.b.every((v,i)=>q.b[i]>=v)&&covers(p,q,l)&&(p.b.some((v,i)=>q.b[i]>v)||!covers(q,p,l)||!!items[q.i]&&!items[p.i])}
 function pool(p,l,skip=[],evo=true,dog=true){return P.filter(q=>q!==p&&q.l<=l&&!skip.includes(q)&&(!evo||!q.anc.includes(p.i))&&(dog||q.i!==235))}
+// Build every type scope from the same level- and exclusion-filtered pool.
+function typeScopes(p,Q){
+ const same=Q.filter(q=>q.type===p.type);
+ const shared=Q.filter(q=>q.t.some(t=>p.t.includes(t)));
+ const groups=[
+  {id:'same',label:'同タイプ・完全一致',members:same},
+  {id:'shared',label:'共通タイプを持つポケモン',members:shared}
+ ];
+ for(const t of p.t){
+  const name=types[t];
+  if(p.t.length===2)groups.push({id:'mono-'+t,label:name+'単タイプ',members:shared.filter(q=>q.t.length===1&&q.t.includes(t))});
+  const other=p.t.find(v=>v!==t);
+  groups.push({id:'dual-'+t,label:name+'を含む複合タイプ'+(other?'（'+types[other]+'を除く）':''),members:shared.filter(q=>q.t.length===2&&q.t.includes(t)&&!q.t.includes(other))});
+ }
+ return groups
+}
 // Direct comparisons include descendants. The uniqueness pool still excludes them.
 function rivals(p,l,skip=[],order="similar"){
  const eligible=pool(p,l,skip,false);
@@ -141,7 +157,7 @@ function damage(p,q,m,l,dl,held,defHeld=false){
 const $=id=>document.getElementById(id), names=a=>a.map(p=>p.n).join('、')||'該当なし',move=m=>M[m][0],list=a=>a.map(move).join('、')||'なし',tag=(v,c='')=>'<span class="tag '+c+'">'+v+'</span>',options=a=>a.map(p=>'<option value="'+p.i+'">'+p.n+'</option>').join(''),levels=[50,51,52,53,54,55].map(l=>'<option>'+l+'</option>').join(''),html=(id,s)=>$(id).innerHTML=s;
 html('names',P.map(p=>'<option value="'+p.n+'"></option>').join(''));html('level',levels);
 function render(p,l,skip,focus){
- const all=pool(p,l,[],false),sup=all.filter(q=>superior(p,q,l)),ev=P.filter(q=>q.anc.includes(p.i)),Q=pool(p,l,skip),S=Q.filter(q=>q.type===p.type),ranked=rivals(p,l,skip),family=ranked.filter(q=>q.anc.includes(p.i)),type=p.t.map(t=>types[t]).join('・');
+ const all=pool(p,l,[],false),sup=all.filter(q=>superior(p,q,l)),ev=P.filter(q=>q.anc.includes(p.i)),Q=pool(p,l,skip),groups=typeScopes(p,Q),S=groups[0].members,ranked=rivals(p,l,skip),family=ranked.filter(q=>q.anc.includes(p.i)),type=p.t.map(t=>types[t]).join('・');
  let resist=Object.keys(types).filter(t=>eff(p,t)<1),best=labels.filter((_,i)=>Q.length&&Q.every(q=>q.b[i]<p.b[i])),top=labels.filter((_,i)=>S.length&&S.every(q=>q.b[i]<p.b[i]));
  let rare=p.m.filter(m=>Q.every(q=>!q.set.has(m))),stab=p.m.filter(m=>M[m][3]!=='Status'&&p.t.includes(M[m][1])&&!Q.some(q=>q.t.includes(M[m][1])&&q.set.has(m)));
  let rules=p.r.filter(([a,h])=>h>l&&a.every(x=>p.set.has(x)));
@@ -167,7 +183,8 @@ function render(p,l,skip,focus){
  <div class="row"><label>比較相手<select id="rival" aria-describedby="rivalHint">${family.map(q=>'<option value="'+q.i+'">'+q.n+'（進化先）</option>').join('')}${options(ranked.slice(family.length))}</select></label></div>
  <p id="rivalHint" class="note">進化先は常に先頭です。並び替えても選択中の相手は変わりません。${ev.filter(q=>q.l>l).map(q=>q.n+'はLv.'+q.l+'から比較できます。').join('')}${skip.length?'指定除外　'+names(skip):''}</p><details><summary>似ている順の判定方法</summary>タイプが完全一致、一部一致、共通なしの順です。各グループ内で、対象の技を相手が覚える割合を40％、共通技数を両者の技の総種類数で割った値を30％、種族値の近さ（各能力の小さい値÷大きい値の平均）を30％として比較します。同点なら図鑑番号順です。</details><div id="diff"></div></article>
  <article><h2>唯一の技構成</h2><p class="note">直接比較とは別に判定します。「進化先・指定除外も含む全種」以外では進化先と指定した種を除きます。</p>
- <label>比較範囲<select id="scope"><option value="same" ${S.length?'':'disabled'}>同タイプ（他${S.length}種）</option><option value="all" ${S.length?'':'selected'}>全タイプ（他${Q.length}種）</option><option value="nodog">全タイプからドーブルを除外</option><option value="full">進化先・指定除外も含む全種</option></select></label>
+ <label>比較範囲<select id="scope">${groups.map(g=>'<option value="'+g.id+'"'+(g.members.length?'':' disabled')+'>'+g.label+'（他'+g.members.length+'種）</option>').join('')}<option value="all" ${S.length?'':'selected'}>全タイプ（他${Q.length}種）</option><option value="nodog">全タイプからドーブルを除外</option><option value="full">進化先・指定除外も含む全種</option></select></label>
+ <p class="note">「共通タイプを持つポケモン」は${p.t.map(t=>types[t]).join('または')}を含む全種です。完全一致も含め、各種を1回だけ数えます。</p>
  <label>技構成の並び順<select id="sortSets"><option value="usage">城の使用・採用実績順</option><option value="rare">技数・習得種の少ない順（従来）</option></select></label>
  <details><summary>実績順の根拠と集計範囲</summary>城の対戦ログ100戦（2026年12月23～27日、日本時間）から、相手側が技を使った試合数とAlphaRedの手持ち6匹にその技があった試合数を足しています。各側で1戦につき1回まで。全種共通の技単位の集計で、構成自体の採用率や勝率は示しません。未観測の技が少ない構成、次に技数が少ない構成を優先し、同条件なら実績の多い技から順に比較します。</details>
  <div id="sets"></div>
@@ -207,8 +224,10 @@ function render(p,l,skip,focus){
  battle(p,q,l);link()
  }
  function sets(){
- const R=({same:S,all:Q,nodog:Q.filter(q=>q.i!==235),full:all})[$('scope').value],copy=R.filter(q=>covers(p,q,l));
- html('sets',`<small>他${R.length}種のどれも再現できない最小構成を、最大4技まで検索します。</small><div id="results"></div><button id="more" hidden>さらに20件表示</button><div id="count" role="status"></div>`);
+ const scope=$('scope').value;
+ const R=groups.find(g=>g.id===scope)?.members??({all:Q,nodog:Q.filter(q=>q.i!==235),full:all})[scope];
+ const copy=R.filter(q=>covers(p,q,l));
+ html('sets',`<small>他${R.length}種のどれも再現できない最小構成を、最大4技まで検索します。</small><details><summary>比較対象の一覧（${R.length}種）</summary><ul>${R.map(q=>'<li>'+q.n+'（'+q.t.map(t=>types[t]).join('・')+'）</li>').join('')}</ul></details><div id="results"></div><button id="more" hidden>さらに20件表示</button><div id="count" role="status"></div>`);
  const it=unique(p,R,l,4,$('sortSets').value);let next=it.next(),num=0;
  function page(){
  let rows='';

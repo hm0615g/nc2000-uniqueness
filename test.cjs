@@ -38,6 +38,15 @@ for(const [id,l] of [[63,50],[90,55],[120,50],[133,50],[25,55]]){
  const x=find(String(id)),r=pool(x,l,[],true,false);
  assert.deepEqual(canonical([...unique(x,r,l,4,'usage')]),canonical([...unique(x,r,l,4)]))
 }
+const dual=find('フシギダネ');
+const scopes=typeScopes(dual,pool(dual,50));
+assert.deepEqual(scopes.map(g=>g.members.length),[6,48,7,7,10,18]);
+const group=scopes[1].members;
+assert.equal(typeScopes(dual,pool(dual,50,[group[0]]))[1].members.length,47);
+for(const a of unique(dual,group,50,4,'usage')){
+ assert(legal(dual,a,50)&&!group.some(q=>legal(q,a,50)));
+ for(const m of a)assert(group.some(q=>legal(q,a.filter(t=>t!==m),50)))
+}
 assert.equal(P.length,251);
 assert.equal(P.filter(x=>x.l<=55).length,246);
 assert.deepEqual(pool(p,50,[],false).filter(x=>superior(p,x,50)).map(x=>x.i),[64,65]);
@@ -61,6 +70,11 @@ for(const x of P){
  for(const l of [50,51,52,53,54,55]){
   if(x.l>l)continue;
   const R=pool(x,l);
+  const [exact,shared,...parts]=typeScopes(x,R);
+  assert.deepEqual(exact.members,R.filter(q=>q.type===x.type));
+  assert.deepEqual(shared.members,R.filter(q=>x.t.some(t=>q.t.includes(t))));
+  assert.deepEqual([exact,...parts].flatMap(g=>g.members.map(q=>q.i)).sort((a,b)=>a-b),shared.members.map(q=>q.i));
+  assert.equal(new Set(shared.members).size,shared.members.length);
   assert(R.every(v=>v.l<=l&&!v.anc.includes(x.i)));
   for(const [a,h] of x.r)if(a.every(m=>x.set.has(m))&&h>l)assert(!legal(x,a,l));
   for(const v of R.filter(v=>superior(x,v,l)))assert(covers(x,v,l));
