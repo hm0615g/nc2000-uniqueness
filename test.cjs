@@ -12,6 +12,18 @@ assert.deepEqual(rivals(p,50).slice(0,3).map(x=>x.i),[64,65,122]);
 assert.deepEqual(rivals(find('イーブイ'),50).slice(0,5).map(x=>x.i),[134,135,136,196,197]);
 assert(!rivals(find('ハクリュー'),54).includes(find('カイリュー')));
 assert.equal(rivals(find('ハクリュー'),55)[0],find('カイリュー'));
+const shell=find('シェルダー'),water=pool(shell,50).filter(v=>v.type===shell.type);
+assert.deepEqual(rivals(shell,50,[],'dex').slice(0,4).map(x=>x.i),[91,1,2,3]);
+const practical=[...unique(shell,water,50,4,'usage')];
+assert.deepEqual(practical.slice(0,2),[['selfdestruct'],['explosion']]);
+assert.equal(practical.length,72);
+assert.equal(practical.findIndex(a=>a.includes('teleport')),67);
+function canonical(sets){return sets.map(a=>a.slice().sort().join(',')).sort()}
+assert.deepEqual(canonical(practical),canonical([...unique(shell,water,50,4)]));
+for(const [id,l] of [[63,50],[90,55],[120,50],[133,50],[25,55]]){
+ const x=find(String(id)),r=pool(x,l,[],true,false);
+ assert.deepEqual(canonical([...unique(x,r,l,4,'usage')]),canonical([...unique(x,r,l,4)]))
+}
 assert.equal(P.length,251);
 assert.equal(P.filter(x=>x.l<=55).length,246);
 assert.deepEqual(pool(p,50,[],false).filter(x=>superior(p,x,50)).map(x=>x.i),[64,65]);
@@ -42,7 +54,7 @@ for(const x of P){
   if(l!==Math.max(x.l,50))continue;
   const same=R.filter(v=>v.type===x.type),U=same.length?same:R;
   let n=0;
-  for(const a of unique(x,U,l,4)){
+  for(const a of unique(x,U,l,4,"usage")){
    assert(legal(x,a,l)&&!U.some(v=>legal(v,a,l)));
    for(const m of a)assert(U.some(v=>legal(v,a.filter(t=>t!==m),l)));
    sets++;if(++n===21)break
