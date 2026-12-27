@@ -6,9 +6,9 @@
 <header><div><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="#8ae3cc" stroke-width="2.5"><path d="M3 9 16 2l13 7-13 7zM3 16l13 7 13-7M3 23l13 7 13-7"/></svg>差別化図鑑<span>PBS　/　NC2000 一撃無し</span></div></header>
 <main><form id="search">
 <h1>このポケモンの強みを探す</h1>
-<div class="line"><label class="grow">ポケモン名・図鑑番号<input id="name" list="names" autocomplete="off" placeholder="例　けーしぃ" required></label><datalist id="names"></datalist>
+<div class="line"><label class="grow">ポケモン名・図鑑番号<input id="name" list="names" autocomplete="off" placeholder="ひらがな・カタカナ・番号" required></label><datalist id="names"></datalist>
 <label>レベル<select id="level"></select></label><button>差別化を調べる</button></div>
-<div class="examples"><small>検索例　</small><a href="?id=63">ケーシィ</a><a href="?id=25">ピカチュウ</a><a href="?id=133">イーブイ</a><a href="?id=235">ドーブル</a></div>
+<div class="examples"><small>検索例　</small><a href="?id=25">ピカチュウ</a><a href="?id=133">イーブイ</a><a href="?id=235">ドーブル</a></div>
 <details id="settings"><summary>比較から外すポケモンを指定</summary><label>採用済みのポケモン（読点または空白で区切る）<input id="omit" placeholder="例　カビゴン、パルシェン"></label><small>入力後に「差別化を調べる」を押してください。進化先を除いた比較に反映します。</small></details>
 <div id="err" role="alert"></div></form>
 <div id="out"></div></main>
@@ -228,9 +228,9 @@ function submit(focus){
 }
 $('search').onsubmit=e=>{e.preventDefault();submit(true)};
 const start=new URLSearchParams(location.search);
-$('name').value=start.get('id')||'ケーシィ';
+$('name').value=(start.get('id')||'').trim();
 $('level').value=/^5[0-5]$/.test(start.get('lv'))?start.get('lv'):50;
 $('omit').value=(start.get('except')||'').split(',').map(find).filter(Boolean).map(q=>q.n).join('、');
 $('settings').open=!!$('omit').value;
-submit(false)
+if($('name').value)submit(false)
 </script></html>
