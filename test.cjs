@@ -1,0 +1,49 @@
+const assert=require('node:assert/strict');
+const src=require('node:fs').readFileSync(__dirname+'/index.html','utf8').split('<script>')[1].split('</script>')[0];
+new Function(src);
+new Function('assert',src.split('const $=')[0]+String.raw`
+const p=find('けーしー'),q=find('バリヤード');
+assert.equal(p.i,63);
+assert.equal(P.length,251);
+assert.equal(P.filter(x=>x.l<=55).length,246);
+assert.deepEqual(pool(p,50,[],false).filter(x=>superior(p,x,50)).map(x=>x.i),[64,65]);
+assert.deepEqual(p.m.filter(m=>!q.set.has(m)).sort(),['raindance','triattack']);
+assert.equal(legal(p,['encore','triattack'],55),false);
+assert.equal(legal(find('カイリュー'),['surf'],50),false);
+assert.equal(P.filter(x=>x.anc.includes(133)).length,5);
+const S=pool(p,50).filter(x=>x.type===p.type);
+assert.equal(rank(p,S)[0],q);
+assert.deepEqual([...unique(p,S,50,4)].map(b=>b.sort().join()).sort(),['encore,raindance','raindance,thief','thief,triattack']);
+assert.equal(stats(find('ピカチュウ'),50,true)[3],202);
+assert.equal(stats(find('ガラガラ'),50,true)[1],262);
+assert.equal(stats(find('メタモン'),50,true)[2],148);
+assert.deepEqual(damage(p,find('ドククラゲ'),'psychic',50,50,false),{min:97,max:114,hp:186,ko:2,fast:2});
+assert.equal(damage(q,find('ドククラゲ'),'psychic',50,50,false).ko,3);
+let checked=0,sets=0;
+for(const x of P){
+ assert.equal(P[x.i-1],x);
+ assert.equal(find(x.n),x);
+ assert(!x.m.some(m=>['fissure','horndrill','guillotine'].includes(m)||!M[m][0]));
+ for(const l of [50,51,52,53,54,55]){
+  if(x.l>l)continue;
+  const R=pool(x,l);
+  assert(R.every(v=>v.l<=l&&!v.anc.includes(x.i)));
+  for(const [a,h] of x.r)if(a.every(m=>x.set.has(m))&&h>l)assert(!legal(x,a,l));
+  for(const v of R.filter(v=>superior(x,v,l)))assert(covers(x,v,l));
+  checked++;
+  if(l!==Math.max(x.l,50))continue;
+  const same=R.filter(v=>v.type===x.type),U=same.length?same:R;
+  let n=0;
+  for(const a of unique(x,U,l,4)){
+   assert(legal(x,a,l)&&!U.some(v=>legal(v,a,l)));
+   for(const m of a)assert(U.some(v=>legal(v,a.filter(t=>t!==m),l)));
+   sets++;if(++n===21)break
+  }
+  for(const m of x.m.filter(regular)){
+   const d=damage(x,q,m,l,50,true);
+   assert(d.min>=0&&d.max>=d.min)
+  }
+ }
+}
+console.log('PASS',checked,'species-level cases,',sets,'minimal sets')
+`)(assert)
