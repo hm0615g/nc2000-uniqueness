@@ -47,6 +47,13 @@ for(const a of unique(dual,group,50,4,'usage')){
  assert(legal(dual,a,50)&&!group.some(q=>legal(q,a,50)));
  for(const m of a)assert(group.some(q=>legal(q,a.filter(t=>t!==m),50)))
 }
+for(const [id,before,after] of [[2,0,23],[64,63,57]]){
+ const x=P[id-1];
+ for(const flag of [false,true]){
+  const R=moveScopes(x,pool(x,50),pool(x,50,[],false),flag)[0].members;
+  assert.equal([...unique(x,R,50,4,'usage')].length,flag?after:before)
+ }
+}
 assert.equal(P.length,251);
 assert.equal(P.filter(x=>x.l<=55).length,246);
 assert.deepEqual(pool(p,50,[],false).filter(x=>superior(p,x,50)).map(x=>x.i),[64,65]);
@@ -70,6 +77,11 @@ for(const x of P){
  for(const l of [50,51,52,53,54,55]){
   if(x.l>l)continue;
   const R=pool(x,l);
+  const all=pool(x,l,[],false),on=moveScopes(x,R,all,true);
+  for(const [i,g] of moveScopes(x,R,all,false).entries()){
+   assert.equal(g.id,on[i].id);
+   assert.deepEqual(on[i].members,g.members.filter(v=>!x.anc.includes(v.i)));
+  }
   const [exact,shared,...parts]=typeScopes(x,R);
   assert.deepEqual(exact.members,R.filter(q=>q.type===x.type));
   assert.deepEqual(shared.members,R.filter(q=>x.t.some(t=>q.t.includes(t))));
