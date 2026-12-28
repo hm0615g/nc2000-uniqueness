@@ -12,7 +12,7 @@
 <details id="settings"><summary>比較から外すポケモンを指定</summary><label>採用済みのポケモン（読点または空白で区切る）<input id="omit" placeholder="例　カビゴン、パルシェン"></label><small>入力後に「差別化を調べる」を押してください。指定した種は「進化先を除いた比較」と「競合との違い」から外れます。</small></details>
 <div id="err" role="alert"></div></form>
 <div id="out"></div></main>
-<footer>非公式の対戦研究用ツール　·　1.5
+<footer>非公式の対戦研究用ツール　·　1.6
 <details><summary>判定基準・データ出典</summary>
 <p>低速・低HPの利点、個体値や努力レベルの制限、めざめるパワーのタイプ、チームの合計レベルや道具重複は上位互換の判定外です。採用価値は個別に判断してください。</p>
 <p>技の合法性は城の種別習得リスト、最低レベル、2・3技の禁止条件、一撃必殺技3種の除外に基づきます。進化は第2世代の範囲。技名は現行の日本語表記を含みます。計算は端末内で行います。</p>
@@ -160,9 +160,11 @@ function typeScopes(p,Q){
  }
  return groups
 }
-// Only the searched species' own ancestors are optional in move queries.
-function moveScopes(p,Q,all,omitAncestors){
- const filter=members=>omitAncestors?members.filter(q=>!p.anc.includes(q.i)):members;
+// Evolution status is based on the full Gen II dex, independent of level and bans.
+const evolves=new Set(P.flatMap(q=>q.anc));
+const isFinal=q=>!evolves.has(q.i);
+function moveScopes(p,Q,all,omitAncestors,finalOnly=false){
+ const filter=members=>members.filter(q=>(!finalOnly||isFinal(q))&&(!omitAncestors||!p.anc.includes(q.i)));
  const base=filter(Q);
  return [...typeScopes(p,base),
   {id:'all',label:'全タイプ',members:base},
@@ -170,9 +172,11 @@ function moveScopes(p,Q,all,omitAncestors){
   {id:'full',label:'進化先・指定除外も含む全種',members:filter(all)}]
 }
 // Direct comparisons include descendants. The uniqueness pool still excludes them.
-function rivals(p,l,skip=[],order="similar"){
- const eligible=pool(p,l,skip,false);
- return [...eligible.filter(q=>q.anc.includes(p.i)),...rank(p,eligible.filter(q=>!q.anc.includes(p.i)),order)];
+function rivals(p,l,skip=[],order="similar",stage="prefer"){
+ const eligible=pool(p,l,skip,false).filter(q=>stage!=='only'||isFinal(q));
+ const family=eligible.filter(q=>q.anc.includes(p.i));
+ const rest=rank(p,eligible.filter(q=>!q.anc.includes(p.i)),order);
+ return stage==='prefer'?[...family,...rest.filter(isFinal),...rest.filter(q=>!isFinal(q))]:[...family,...rest]
 }
 function rank(p,Q,order='similar'){
  if(order==='dex')return Q.slice().sort((a,b)=>a.i-b.i);
@@ -358,7 +362,7 @@ function alternatives(R,a,l){
 }
 html('names',P.map(p=>'<option value="'+p.n+'"></option>').join(''));html('level',levels);
 function render(p,l,skip,focus){
- const all=pool(p,l,[],false),sup=all.filter(q=>superior(p,q,l)),ev=P.filter(q=>q.anc.includes(p.i)),Q=pool(p,l,skip),groups=typeScopes(p,Q),S=groups[0].members,ranked=rivals(p,l,skip),family=ranked.filter(q=>q.anc.includes(p.i)),type=p.t.map(t=>types[t]).join('・');
+ const all=pool(p,l,[],false),sup=all.filter(q=>superior(p,q,l)),ev=P.filter(q=>q.anc.includes(p.i)),Q=pool(p,l,skip),groups=typeScopes(p,Q),S=groups[0].members,type=p.t.map(t=>types[t]).join('・');
  const practical=all.filter(q=>superiority(p,q,l,'effective')),strict=practical.filter(q=>superiority(p,q,l,'strict')),ties=practical.filter(q=>!strict.includes(q));
  const summary=group=>'<p>種族値6項目　'+names(group.filter(q=>sup.includes(q)))+'</p><p>実質能力5項目（魔人島の考え方を参考にした独自判定）<br>すべて上回る　'+names(group.filter(q=>strict.includes(q)))+'<br>同値を含む　'+names(group.filter(q=>ties.includes(q)))+'</p>';
 
@@ -383,11 +387,13 @@ function render(p,l,skip,focus){
  <p>HP×防御・HP×特防の実数値と高い方の攻撃実数値がすべて同等以上　${names(Q.filter(q=>{let a=stats(p,l),b=stats(q,l);return [2,4].every(i=>b[0]*b[i]>=a[0]*a[i])&&Math.max(b[1],b[3])>=Math.max(a[1],a[3])}))}</p></details>
  </div></section>
  <div class="grid"><article><h2>競合との違い</h2>
+ <label>比較相手の進化段階<select id="stage"><option value="prefer">最終進化・無進化を優先</option><option value="only">最終進化・無進化のみ</option><option value="all">すべての進化段階を同等に扱う（従来方式）</option></select></label>
  <label>比較相手の並び順<select id="order"><option value="similar">タイプ別・似ている順</option><option value="dex">図鑑番号順</option></select></label>
- <div class="row"><label>比較相手<select id="rival" aria-describedby="rivalHint">${family.map(q=>'<option value="'+q.i+'">'+q.n+'（進化先）</option>').join('')}${options(ranked.slice(family.length))}</select></label></div>
- <p id="rivalHint" class="note">進化先は常に先頭です。並び替えても選択中の相手は変わりません。${ev.filter(q=>q.l>l).map(q=>q.n+'はLv.'+q.l+'から比較できます。').join('')}${skip.length?'指定除外　'+names(skip):''}</p><details><summary>似ている順の判定方法</summary>タイプが完全一致、一部一致、共通なしの順です。各グループ内で、対象の技を相手が覚える割合を40％、共通技数を両者の技の総種類数で割った値を30％、種族値の近さ（各能力の小さい値÷大きい値の平均）を30％として比較します。同点なら図鑑番号順です。</details><div id="diff"></div></article>
+ <div class="row"><label>比較相手<select id="rival" aria-describedby="rivalHint"></select></label></div>
+ <p id="rivalHint" class="note">第2世代の進化関係で判定します。条件に合う進化先は常に先頭です。進化段階を変更すると先頭の相手を選び直します。並び順だけの変更では相手を維持します。${ev.filter(q=>q.l>l).map(q=>q.n+'はLv.'+q.l+'から比較できます。').join('')}${skip.length?'指定除外　'+names(skip):''}</p><details><summary>似ている順の判定方法</summary>優先設定では最終進化・無進化の後に未進化・進化途中が続きます。それぞれタイプが完全一致、一部一致、共通なしの順です。各グループ内で、対象の技を相手が覚える割合を40％、共通技数を両者の技の総種類数で割った値を30％、種族値の近さ（各能力の小さい値÷大きい値の平均）を30％として比較します。同点なら図鑑番号順です。</details><div id="diff"></div></article>
  <article><h2>唯一の技構成</h2><p class="note">直接比較とは別に判定します。「進化先・指定除外も含む全種」以外では進化先と指定した種を除きます。</p>
  <label>比較範囲<select id="scope"></select></label>
+ <div class="row"><label><input id="finalOnly" type="checkbox"> 最終進化・無進化ポケモンに限定する（技構成の比較相手のみ）</label></div>
  <div class="row" ${p.anc.length?'':'style="display:none"'}><label><input id="omitAncestors" type="checkbox"> 進化前のポケモンを除外（${names(p.anc.map(i=>P[i-1]))}）</label></div>
  <p class="note" role="status" id="scopeInfo"></p>
  <p class="note">「共通タイプを持つポケモン」は${p.t.map(t=>types[t]).join('または')}を含む全種です。完全一致も含め、各種を1回だけ数えます。</p>
@@ -401,6 +407,8 @@ function render(p,l,skip,focus){
  <p><a id="link">この検索結果へのリンク</a></p></section>`);
  function link(){
  const u=new URLSearchParams({id:p.i,lv:l,except:skip.map(q=>q.i).join(','),vs:$('rival').value,scope:$('scope').value});
+ if($('stage').value!=='prefer')u.set('stage',$('stage').value);
+ if($('finalOnly').checked)u.set('finalOnly','1');
  if($('omitAncestors').checked)u.set('noPrev','1');
  if($('order').value==='dex')u.set('order','dex');
  if($('sortSets').value==='rare')u.set('sort','rare');
@@ -408,26 +416,29 @@ function render(p,l,skip,focus){
  try{history.replaceState(null,'','?'+u)}catch{}
  }
  const url=new URLSearchParams(location.search);
- function reorder(){
-  const current=$('rival').value;
-  const sorted=rivals(p,l,skip,$('order').value);
-  html('rival',sorted.map(q=>'<option value="'+q.i+'">'+q.n+(family.includes(q)?'（進化先）':'')+'</option>').join(''));
-  $('rival').value=current;
+ function reorder(preferred){
+  const sorted=rivals(p,l,skip,$('order').value,$('stage').value);
+  html('rival',sorted.map(q=>'<option value="'+q.i+'">'+q.n+(ev.includes(q)?'（進化先）':'')+'</option>').join(''));
+  if(sorted.some(q=>q.i===+preferred))$('rival').value=preferred;
  }
- if(!focus&&url.get('order')==='dex'){$('order').value='dex';reorder()}
+ $('stage').value=!focus&&['only','all'].includes(url.get('stage'))?url.get('stage'):'prefer';
+ if(!focus&&url.get('order')==='dex')$('order').value='dex';
  if(!focus&&url.get('sort')==='rare')$('sortSets').value='rare';
- $('order').onchange=()=>{reorder();link()};
- if(!focus&&ranked.some(q=>q.i===+url.get('vs')))$('rival').value=url.get('vs');
+ reorder(focus?null:url.get('vs'));
+ $('order').onchange=()=>{reorder($('rival').value);link()};
+ $('stage').onchange=()=>{reorder();compare()};
+ $('finalOnly').checked=!focus&&url.get('finalOnly')==='1';
  $('omitAncestors').checked=!!p.anc.length&&!focus&&url.get('noPrev')==='1';
  let scopes;
  function refreshScope(requested){
-  scopes=moveScopes(p,Q,all,$('omitAncestors').checked);
+  $('omitAncestors').disabled=$('finalOnly').checked;
+  scopes=moveScopes(p,Q,all,$('omitAncestors').checked,$('finalOnly').checked);
   const selected=scopes.find(g=>g.id===requested&&(g.members.length||groups.some(b=>b.id===g.id&&b.members.length)))?.id||(S.length?'same':'all');
   html('scope',scopes.map(g=>'<option value="'+g.id+'"'+(!g.members.length&&g.id!==selected?' disabled':'')+'>'+g.label+'（他'+g.members.length+'種）</option>').join(''));
   $('scope').value=selected
  }
  refreshScope(focus?null:url.get('scope'));
- $('omitAncestors').onchange=()=>{refreshScope($('scope').value);sets()};
+ $('finalOnly').onchange=$('omitAncestors').onchange=()=>{refreshScope($('scope').value);sets()};
  function compare(){
  const q=find($('rival').value),delta=p.b.map((x,i)=>x-q.b[i]),only=p.m.filter(m=>!q.set.has(m)),both=q.r.filter(([a,h])=>h>l&&legal(p,a,l));
  const bars=(v,c)=>v+'<div class="track"><span class="bar '+c+'" style="width:'+v/255*100+'%"></span></div>';
@@ -445,7 +456,7 @@ function render(p,l,skip,focus){
  const scope=$('scope').value;
  const R=scopes.find(g=>g.id===scope).members;
  const prev=R.filter(q=>p.anc.includes(q.i));
- $('scopeInfo').textContent='比較対象は他'+R.length+'種です。'+(!p.anc.length?'':$('omitAncestors').checked?'この範囲でも進化前を除外しています。':prev.length?'進化前の'+names(prev)+'を含みます。':'この範囲には進化前がいません。');
+ $('scopeInfo').textContent='比較対象は他'+R.length+'種です。'+($('finalOnly').checked?'最終進化・無進化に限定しています。':!p.anc.length?'':$('omitAncestors').checked?'この範囲でも進化前を除外しています。':prev.length?'進化前の'+names(prev)+'を含みます。':'この範囲には進化前がいません。');
  const copy=R.filter(q=>covers(p,q,l));
  html('sets',`${R.length?'<small>比較対象のどの種も再現できない最小構成を、最大4技まで検索します。</small>':''}<details><summary>比較対象の一覧（${R.length}種）</summary><ul>${R.map(q=>'<li>'+q.n+'（'+q.t.map(t=>types[t]).join('・')+'）</li>').join('')}</ul></details><div id="results"></div><button id="more" hidden>さらに20件表示</button><div id="count" role="status"></div>`);
  const it=unique(p,R,l,4,$('sortSets').value);let next=it.next(),num=0;

@@ -13,7 +13,7 @@ assert.deepEqual(rivals(find('イーブイ'),50).slice(0,5).map(x=>x.i),[134,135
 assert(!rivals(find('ハクリュー'),54).includes(find('カイリュー')));
 assert.equal(rivals(find('ハクリュー'),55)[0],find('カイリュー'));
 const shell=find('シェルダー'),water=pool(shell,50).filter(v=>v.type===shell.type);
-assert.deepEqual(rivals(shell,50,[],'dex').slice(0,4).map(x=>x.i),[91,1,2,3]);
+assert.deepEqual(rivals(shell,50,[],'dex','all').slice(0,4).map(x=>x.i),[91,1,2,3]);
 const practical=[...unique(shell,water,50,4,'usage')];
 assert.deepEqual(practical.slice(0,2),[['selfdestruct'],['explosion']]);
 assert.equal(practical.length,72);
@@ -95,6 +95,17 @@ assert.equal(damage(find(6),find(31),'flamethrower',50,50,false).ko,4);
 assert.equal(offense(find(143),50).Normal.m,'selfdestruct');
 assert(!limits[offense(find(143),50,false,true).Normal.m]);
 for(const group of roles)for(const m of group.ids)assert(M[m]);
+for(let l=50;l<=55;l++){
+ const quag=find('ヌオー');
+ assert.deepEqual(rivals(quag,l).slice(0,5).map(x=>x.i),[184,9,62,199,222]);
+ assert.equal(rivals(quag,l,[],'similar','all')[0].i,194);
+ assert.equal(rivals(quag,l,[find(184)])[0].i,9);
+ assert(!rivals(quag,l,[],'similar','only').includes(find(194)));
+}
+assert.equal(rivals(p,50,[],'similar','only')[0].i,65);
+assert(!isFinal(find('ハクリュー')));
+assert(isFinal(find('ヤミカラス')));
+assert.equal(rivals(shell,50,[],'dex')[1].i,3);
 let checked=0,sets=0;
 for(const x of P){
  assert.equal(P[x.i-1],x);
@@ -104,7 +115,13 @@ for(const x of P){
   if(x.l>l)continue;
   const R=pool(x,l);
   const all=pool(x,l,[],false),on=moveScopes(x,R,all,true);
+  const finals=moveScopes(x,R,all,false,true);
+  const preferred=rivals(x,l,[],'dex');
+  const family=all.filter(v=>v.anc.includes(x.i)),rest=all.filter(v=>!family.includes(v));
+  assert.deepEqual(preferred,[...family,...rest.filter(isFinal),...rest.filter(v=>!isFinal(v))]);
+  assert.deepEqual(rivals(x,l,[],'dex','only'),preferred.filter(isFinal));
   for(const [i,g] of moveScopes(x,R,all,false).entries()){
+   assert.deepEqual(finals[i].members,g.members.filter(isFinal));
    assert.equal(g.id,on[i].id);
    assert.deepEqual(on[i].members,g.members.filter(v=>!x.anc.includes(v.i)));
   }
