@@ -5,17 +5,17 @@
 .metrics{table-layout:fixed;width:100%;overflow-wrap:anywhere}.metrics th,.metrics td{white-space:normal}h4{margin:1em 0 .4em}</style>
 <header><div><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="#8ae3cc" stroke-width="2.5"><path d="M3 9 16 2l13 7-13 7zM3 16l13 7 13-7M3 23l13 7 13-7"/></svg>差別化図鑑<span>PBS　/　NC2000 一撃無し</span></div></header>
 <main><form id="search">
-<h1>このポケモンの強みを探す</h1>
-<div class="line"><label class="grow">ポケモン名・図鑑番号<input id="name" list="names" autocomplete="off" placeholder="ひらがな・カタカナ・番号" required></label><datalist id="names"></datalist>
+<h1>ポケモン検索</h1>
+<div class="line"><label class="grow">ポケモン名・図鑑番号<input id="name" list="names" autocomplete="off" required></label><datalist id="names"></datalist>
 <label>レベル<select id="level"></select></label><button>差別化を調べる</button></div>
 <div class="examples"><small>検索例　</small><a href="?id=25">ピカチュウ</a><a href="?id=133">イーブイ</a><a href="?id=235">ドーブル</a></div>
-<details id="settings"><summary>比較から外すポケモンを指定</summary><label>採用済みのポケモン（読点または空白で区切る）<input id="omit" placeholder="例　カビゴン、パルシェン"></label><small>入力後に「差別化を調べる」を押してください。指定した種は「進化先を除いた比較」と「競合との違い」から外れます。</small></details>
+<details id="settings"><summary>比較から除外</summary><label>ポケモン名（5種まで、読点か空白で区切る）<input id="omit"></label></details>
 <div id="err" role="alert"></div></form>
 <div id="out"></div></main>
-<footer>非公式の対戦研究用ツール　·　1.6
-<details><summary>判定基準・データ出典</summary>
-<p>低速・低HPの利点、個体値や努力レベルの制限、めざめるパワーのタイプ、チームの合計レベルや道具重複は上位互換の判定外です。採用価値は個別に判断してください。</p>
-<p>技の合法性は城の種別習得リスト、最低レベル、2・3技の禁止条件、一撃必殺技3種の除外に基づきます。進化は第2世代の範囲。技名は現行の日本語表記を含みます。計算は端末内で行います。</p>
+<footer>差別化図鑑 1.7（非公式）
+<details><summary>判定の範囲・出典</summary>
+<p>上位互換の判定外　低速・低HPの利点、個体値・努力レベルの制限、めざめるパワーのタイプ、合計レベル、道具の重複。</p>
+<p>進化は第2世代基準。習得技は城の最低レベル・両立制限を適用し、一撃必殺技を除外。技名は一部現行表記。</p>
 <a href="https://github.com/puniu3/nc2000-engine">nc2000-engine</a>（castle-validation.json、gen2stadium2.json、compact.rs）・<a href="https://github.com/PokeAPI/pokeapi">PokéAPI</a>（種名、技名、進化元）
 <pre>MIT License
 
@@ -169,7 +169,7 @@ function moveScopes(p,Q,all,omitAncestors,finalOnly=false){
  return [...typeScopes(p,base),
   {id:'all',label:'全タイプ',members:base},
   {id:'nodog',label:'全タイプからドーブルを除外',members:base.filter(q=>q.i!==235)},
-  {id:'full',label:'進化先・指定除外も含む全種',members:filter(all)}]
+  {id:'full',label:'全種（進化先・指定除外を含む）',members:filter(all)}]
 }
 // Direct comparisons include descendants. The uniqueness pool still excludes them.
 function rivals(p,l,skip=[],order="similar",stage="prefer"){
@@ -257,27 +257,27 @@ function verdict(p,q,l,only,both){
  const result=[];
  if(p.type!==q.type)result.push('タイプ　'+p.t.map(t=>types[t]).join('・')+' ／ '+q.t.map(t=>types[t]).join('・'));
  const better=labels.flatMap((k,i)=>p.b[i]>q.b[i]?[k+'＋'+(p.b[i]-q.b[i])]:[]);
- if(better.length)result.push('種族値で上回る項目　'+better.join('、'));
+ if(better.length)result.push('種族値　'+better.join('、'));
  const edges=dimensions.flatMap((k,i)=>a[i]>b[i]?[k+'＋'+showNum(a[i]-b[i])]:[]);
- if(edges.length)result.push('実数値・耐久指数で上回る項目　'+edges.join('、'));
- for(const [i,j] of [[2,3],[4,4]])if(u[i]>v[i]&&a[j]<=b[j])result.push(labels[i]+'は高いものの、HPを含めた'+dimensions[j]+'は'+(a[j]===b[j]?'同じです。':'下回ります。'));
- if(u[0]<v[0])result.push('おうごんのみの回復割合が高い（'+pct(30,u[0])+' ／ '+pct(30,v[0])+'）。');
- if(femaleDV[p.i]!==femaleDV[q.i])result.push('性別の構成が異なります。'+p.n+'は'+sex(p)+'、'+q.n+'は'+sex(q)+'。');
- if(items[p.i]&&items[p.i]!==items[q.i])result.push('専用道具　'+items[p.i]);
- if(only.length)result.push('相手が覚えない技 '+only.length+'件。うち役割の近い代替候補あり '+only.filter(m=>substituteSet(q,[m],l)).length+'件。');
- if(both.length)result.push('共通技で相手が再現できない両立条件 '+both.length+'件。');
+ if(edges.length)result.push('実質能力　'+edges.join('、'));
+ for(const [i,j] of [[2,3],[4,4]])if(u[i]>v[i]&&a[j]<=b[j])result.push(labels[i]+'は上回るが、'+dimensions[j]+'は'+(a[j]===b[j]?'同じです。':'下回ります。'));
+ if(u[0]<v[0])result.push('おうごんのみの回復率（'+pct(30,u[0])+' ／ '+pct(30,v[0])+'）。');
+ if(femaleDV[p.i]!==femaleDV[q.i])result.push('性別　'+p.n+'は'+sex(p)+'、'+q.n+'は'+sex(q)+'。');
+
+
+ if(both.length)result.push('こちらだけが両立できる組み合わせ '+both.length+'件。');
  const matched=[['種族値',superior(p,q,l)],['実質能力',superiority(p,q,l,'effective')]].filter(x=>x[1]).map(x=>x[0]);
- return '<h4>上位互換の判定と差別化点</h4>'+paragraph(matched.length?q.n+'は'+matched.join('・')+'基準で上位互換候補です。':'どちらの基準でも'+q.n+'は上位互換候補に該当しません。')+
- (result.length?bullets(result):paragraph('この比較で明確な優位点は見つかりません。'))+
- '<small>数値は同レベル・道具なし。差の大きさや採用価値は「実戦で変わること」で確認できます。</small>'
+ return paragraph('上位互換判定　'+(matched.length?matched.join('・')+'基準で該当':'該当なし'))+
+ (result.length?'<h4>'+p.n+'の優位点と違い（道具なし）</h4>'+bullets(result):'')
+
 }
 function evidence(p,q,only,both,l){
  const subs=[...only.map(m=>[m]),...both.map(([a])=>a)].map(a=>[a,substituteSet(q,a,l)]).filter(x=>x[1]);
  const notes=[...new Set(subs.flatMap(([a,b])=>a.filter((m,i)=>m!==b[i]).map(m=>roleOf.get(m))))];
- return (subs.length?'<h4>相手が代用できる可能性のある技</h4>'+bullets(subs.map(([a,b])=>a.map(move).join('＋')+' → '+b.map(move).join('＋')))+notes.map(g=>paragraph(g.kind+'　'+g.note)).join(''):'')+
- '<details><summary>独自技の実績と代替の判定方法</summary>'+
- (only.length?'<p>城100戦の相手側使用試合数 ／ AlphaRedの手持ち採用試合数。全種合算。0件でも実用性は否定できません。</p>'+bullets(only.slice().sort(usageOrder).map(m=>move(m)+'　'+(usage[m]||[0,0]).join(' ／ '))):'')+
- '<p>以下の5組に限り、代替後の技が重複せず両立できるかを確認します。技名による上位互換・唯一性の判定は変えません。「技を指定して再現できる相手を検索」では4技全体で確認できます。</p>'+bullets(roles.map(g=>g.ids.map(move).join('・')+'　'+g.note))+'</details>'
+ return (subs.length?'<h4>代替技（'+subs.length+'件）</h4>'+bullets(subs.map(([a,b])=>a.map(move).join('＋')+' → '+b.map(move).join('＋')))+notes.map(g=>paragraph(g.kind+'　'+g.note)).join(''):'')+
+ '<details><summary>'+(only.length?'技の実績・':'')+'代替条件</summary>'+
+ (only.length?'<p>城100戦での相手の使用試合数 ／ AlphaRedの採用試合数（全種合計）</p>'+bullets(only.slice().sort(usageOrder).map(m=>move(m)+'　'+(usage[m]||[0,0]).join(' ／ '))):'')+
+ '<p>代替は次の5組で、重複せず両立できる場合のみ。唯一性と上位互換は技名で判定。</p>'+bullets(roles.map(g=>g.ids.map(move).join('・')+'　'+g.note))+'</details>'
 }
 function defenseReport(p,q,l,h){
  const reversals=[],edges=[],rows=[],same=[];
@@ -287,11 +287,11 @@ function defenseReport(p,q,l,h){
   if(x===y)continue;
   if(a>b)edges.push(n);
   if(a===b)same.push(n);
-  if(x<y&&a<=b)reversals.push(n+'は倍率で有利（×'+x+' 対 ×'+y+'）ですが、実質耐久は'+(a===b?'同じです。':pct(a,b)+'にとどまります。'));
+  if(x<y&&a<=b)reversals.push(n+'は相性有利（×'+x+' 対 ×'+y+'）。実質耐久は相手と比べて'+(a===b?'同じです。':pct(a,b)+'。'));
   if(x>y&&a>b)reversals.push(n+'は倍率で不利でも実質耐久は相手の'+pct(a,b)+'です。')
  }
- return '<h3>タイプ別の実質耐久</h3>'+paragraph(p.type===q.type?'タイプ相性は同じです。':'被ダメージ倍率が違うタイプのうち、'+p.n+'の実質耐久が高いもの　'+(edges.join('、')||'なし')+(same.length?'。同等　'+same.join('、'):''))+
- (reversals.length?bullets(reversals):'')+'<details><summary>全17タイプの倍率と耐久指数</summary><p>物理または特殊の耐久指数を被ダメージ倍率で割った目安です。端数処理や定数ダメージは反映しません。</p>'+pairTable('指数が大きいほど硬い。括弧内は被ダメージ倍率',p,q,rows)+'</details>'
+ return '<h3>タイプ別の実質耐久</h3>'+paragraph(p.type===q.type?'相性差なし':'相性が異なり、'+p.n+'の耐久が高いタイプ　'+(edges.join('、')||'なし')+(same.length?'。同等　'+same.join('、'):''))+
+ (reversals.length?bullets(reversals):'')+'<details><summary>全17タイプの倍率と耐久指数</summary><p>耐久指数÷被ダメージ倍率。端数処理・固定ダメージは除外。</p>'+pairTable('実質耐久（被ダメージ倍率）',p,q,rows)+'</details>'
 }
 function powerReport(p,q,l,h){
  function pack(simple){
@@ -305,17 +305,17 @@ function powerReport(p,q,l,h){
  }
  const high=pack(false),normal=pack(true);
  return '<h3>タイプ別の火力</h3>'+paragraph('最大火力指数で'+p.n+'が上回るタイプ　'+(high.edges.join('、')||'なし'))+
- '<details><summary>最大火力と制約の少ない技を比較</summary><p>攻撃または特攻の実数値 × 威力 × タイプ一致補正。自爆系は防御半減を2倍で近似。命中率・相手の防御や相性は含みません。めざめるパワー・連続技・固定ダメージなどは対象外です。</p>'+
- pairTable('条件付きの技を含む最大指数',p,q,high.rows)+pairTable('反動・ため・行動固定など、条件付きの技を除いた指数',p,q,normal.rows)+'</details>'
+ '<details><summary>技別の火力指数</summary><p>攻撃または特攻×威力×一致補正。自爆系は2倍で近似。命中率・相手の防御や相性、めざめるパワー・連続技・固定ダメージなどは除外。</p>'+
+ pairTable('条件付きの技を含む最大指数',p,q,high.rows)+pairTable('反動・ため・行動固定などを除いた最大指数',p,q,normal.rows)+'</details>'
 }
 function metrics(p,q,l,h){
  const a=stats(p,l,h),b=stats(q,l,h);
  const rows=labels.map((k,i)=>[k,a[i],b[i]]);
  rows.push(['物理耐久',showNum(a[0]*a[2]),showNum(b[0]*b[2])],['特殊耐久',showNum(a[0]*a[4]),showNum(b[0]*b[4])]);
- return '<p class="note">'+(h?'専用道具の能力補正を反映。急所率の差は対象外。':'専用道具なし。')+'個体値15、努力レベル63の理論値。耐久指数はHP×防御、HP×特防です。</p>'+
- pairTable('Lv.'+l+' の実数値と耐久指数',p,q,rows)+
+ return '<h3>実数値と耐久指数</h3>'+
+ pairTable('Lv.'+l+(h?' 専用道具あり（急所率を除く）':' 道具なし'),p,q,rows)+
  '<details><summary>性別・攻撃個体値・メロメロ</summary>'+pairTable('性別ごとの最大攻撃（道具なし）',p,q,[['性別',sex(p),sex(q)],['攻撃',sexAttack(p,l),sexAttack(q,l)],['メロメロの習得',...[p,q].map(x=>x.set.has('attract')?'可':'不可')]])+
- '<p>性別比は攻撃個体値0～15が均等な場合の割合です。メロメロは異性に有効で、性別不明には効きません。実際の対戦相手の性別分布は反映しません。</p></details>'+
+ '<p>性別比は攻撃個体値0～15が均等な場合。メロメロは異性にのみ有効。</p></details>'+
  defenseReport(p,q,l,h)+powerReport(p,q,l,h)
 }
 function hpPanel(p,q,l,dl,targets){
@@ -325,9 +325,9 @@ function hpPanel(p,q,l,dl,targets){
  ...[['ちきゅうなげ','Fighting'],['ナイトヘッド','Ghost']].map(([n,t])=>[n,...pair.map(x=>{const hits=fixedHits(x,t,l,dl);return hits===Infinity?'無効':hits+'回耐え'})]),
  ...['counter','mirrorcoat'].map(m=>[move(m),...pair.map((x,i)=>x.set.has(m)?'最大 '+(hp[i]-1)*2:'習得不可')])];
  const control='<div class="line"><label>相手（満タン）<select id="hpTarget">'+options(targets)+'</select></label><label>自分の残りHP（％）<select id="remain"><option>25</option><option selected>50</option><option>75</option><option>100</option></select></label></div>';
- return '<h3>HP配分の影響</h3><details><summary>おうごんのみ・固定ダメージ・反撃・やどりぎのタネ・いたみわけ</summary>'+pairTable('持ち物なしで比較。固定ダメージは相手Lv.'+dl,p,q,rows)+
- '<p>おうごんのみは30回復しきった場合の参考値です。専用道具とは併用しません。固定ダメージは満タンから回復なしで耐える回数です。反撃は対応する攻撃をHP1で耐え、無効化されない場合の理論上限です。</p>'+
- '<h4>やどりぎのタネといたみわけ</h4>'+control+'<div id="hpResult" role="status"></div><small>天候・みがわりなどを考慮しない1回分。吸収は相手の最大HPの8分の1を切り捨て、いたみわけは残りHPの平均を切り捨てます。いずれも最大HPまでです。</small></details>'
+ return '<h3>HP配分の影響</h3><details><summary>おうごんのみ・固定ダメージ・反撃・やどりぎのタネ・いたみわけ</summary>'+pairTable('専用道具なし・相手Lv.'+dl,p,q,rows)+
+ '<p>おうごんのみは30回復。固定ダメージは満タンから回復なしで耐える回数。反撃はHP1で耐えたときの理論上限。</p>'+
+ '<h4>やどりぎのタネといたみわけ</h4>'+control+'<div id="hpResult" role="status"></div><small>天候・みがわりなしの1回分。吸収は相手の最大HPの8分の1、いたみわけは残りHPの平均。端数切り捨て、最大HPが上限。</small></details>'
 }
 function hpEvents(p,q,l,dl){
  function update(){
@@ -353,57 +353,67 @@ function incomingExamples(p,q,l,dl,h,V){
    rows.push([types[t]+'・'+x.n+'の'+move(m),show(a),show(b)]);done.add(t)
   }
  }
- return rows.length?'<details><summary>相性が異なり攻撃回数にも差が出る被ダメージ例（'+rows.length+'タイプ）</summary>'+pairTable('相手Lv.'+dl+'・道具なし。各タイプ1例',p,q,rows)+'<p>城100戦で相手の手持ちに多かった種から例を選びます。相性・耐久などを合わせた計算で、その技を実戦で使った記録とは限りません。</p></details>':''
+ return rows.length?'<details><summary>相性と攻撃回数が異なる被ダメージ例（'+rows.length+'タイプ）</summary>'+pairTable('相手Lv.'+dl+'・道具なし。各タイプ1例',p,q,rows)+'<p>城100戦で採用の多い種を優先。技は計算例。</p></details>':''
 }
 function alternatives(R,a,l){
  if(!a.some(m=>roleOf.has(m)))return '';
  const other=R.filter(q=>!legal(q,a,l)).map(q=>[q,substituteSet(q,a,l)]).filter(x=>x[1]);
- return other.length?'<details><summary>類似技で代用できる可能性　'+other.length+'種</summary>'+bullets(other.map(([q,b])=>q.n+'　'+b.map(move).join('＋')))+'<p>各種1例。技名による判定は維持します。</p>'+[...new Set(a.map(m=>roleOf.get(m)).filter(Boolean))].map(g=>paragraph(g.note)).join('')+'</details>':''
+ return other.length?'<details><summary>代替候補　'+other.length+'種</summary>'+bullets(other.map(([q,b])=>q.n+'　'+b.map(move).join('＋')))+'<p>各種1例</p>'+[...new Set(a.map(m=>roleOf.get(m)).filter(Boolean))].map(g=>paragraph(g.note)).join('')+'</details>':''
 }
 html('names',P.map(p=>'<option value="'+p.n+'"></option>').join(''));html('level',levels);
 function render(p,l,skip,focus){
  const all=pool(p,l,[],false),sup=all.filter(q=>superior(p,q,l)),ev=P.filter(q=>q.anc.includes(p.i)),Q=pool(p,l,skip),groups=typeScopes(p,Q),S=groups[0].members,type=p.t.map(t=>types[t]).join('・');
  const practical=all.filter(q=>superiority(p,q,l,'effective')),strict=practical.filter(q=>superiority(p,q,l,'strict')),ties=practical.filter(q=>!strict.includes(q));
- const summary=group=>'<p>種族値6項目　'+names(group.filter(q=>sup.includes(q)))+'</p><p>実質能力5項目（魔人島の考え方を参考にした独自判定）<br>すべて上回る　'+names(group.filter(q=>strict.includes(q)))+'<br>同値を含む　'+names(group.filter(q=>ties.includes(q)))+'</p>';
+ function summary(group){
+  const rows=[['種族値基準',sup],['実質能力基準（全項目で上）',strict],['実質能力基準（同値あり）',ties]];
+  const matches=new Map();
+  for(const [label,choices] of rows){
+   const found=choices.filter(q=>group.includes(q));
+   if(!found.length)continue;
+   const key=names(found);
+   matches.set(key,[...(matches.get(key)||[]),label])
+  }
+  return [...matches].map(([key,criteria])=>paragraph(criteria.join('・')+'　'+key)).join('')||paragraph('該当なし')
+ }
 
  let resist=Object.keys(types).filter(t=>eff(p,t)<1),best=labels.filter((_,i)=>Q.length&&Q.every(q=>q.b[i]<p.b[i])),top=labels.filter((_,i)=>S.length&&S.every(q=>q.b[i]<p.b[i]));
  let rare=p.m.filter(m=>Q.every(q=>!q.set.has(m))),stab=p.m.filter(m=>M[m][3]!=='Status'&&p.t.includes(M[m][1])&&!Q.some(q=>q.t.includes(M[m][1])&&q.set.has(m)));
  let rules=p.r.filter(([a,h])=>h>l&&a.every(x=>p.set.has(x)));
  html('out',`<section><div class="num">No. ${String(p.i).padStart(3,'0')}　/　Lv. ${l}</div>
  <h2 tabindex="-1" id="title">${p.n}　${tag(type,'ink')}</h2>
- <h3>進化先を含む上位互換候補</h3>${summary(all)}
- <small>同レベルの全${all.length}種と比較。タイプ構成・性別比が一致し、技と両立条件、専用道具を再現できることが前提です。</small><details><summary>判定基準と同値の扱い</summary>実質能力は道具なしの攻撃・特攻・素早さ・物理耐久（HP×防御）・特殊耐久（HP×特防）です。各基準で相手が全項目同等以上かつ、能力・技構成・専用道具のいずれかで優れる場合を候補とします。類似技は別の技として扱います。</details>
- <div class="under"><h3>進化先を除いた比較</h3>
- ${ev.length?'<p>進化先　'+names(ev)+'</p>':''}${skip.length?'<p>指定除外　'+names(skip)+'</p>':''}
- <h4>残る上位互換候補</h4>${summary(Q)}
+ <h3>上位互換候補</h3>${summary(all)}
+ <details><summary>判定基準（他${all.length}種）</summary><p>進化先・指定除外を含む同レベルの全種が対象。タイプ構成・性別比が一致し、技構成と専用道具を再現できることが条件です。</p><p>種族値6項目と実質能力5項目で別々に判定。全項目が同等以上で、能力・技構成・専用道具のいずれかで上回る種を表示します。</p>実質能力は道具なしの攻撃・特攻・素早さ・物理耐久（HP×防御）・特殊耐久（HP×特防）。</details>
+ <div class="under"><h3>${ev.length||skip.length?"除外後の特徴":"特徴"}</h3>
+ ${ev.length?'<p>除外した進化先　'+names(ev)+'</p>':''}${skip.length?'<p>指定除外　'+names(skip)+'</p>':''}
+ ${sup.concat(practical).some(q=>!Q.includes(q))?"<h4>残る上位互換候補</h4>"+summary(Q):""}
  <p>${!S.length?tag('タイプ構成が唯一'):type+'は他に'+S.length+'種'}　${items[p.i]?tag(items[p.i]):''}</p>
  ${best.length?'全比較対象で単独最高　'+best.join('、')+'<br>':''}${top.length?'同タイプで単独最高　'+top.join('、')+'<br>':''}
- ${rare.length?'単独習得　'+list(rare)+'<br>':''}${stab.length?'タイプ一致で使えるのはこの種だけ　'+list(stab)+'<br>':''}
- <details><summary>耐性と種族値の組み合わせを調べる</summary>
+ ${rare.length?'単独習得　'+list(rare)+'<br>':''}${stab.length?'タイプ一致で唯一　'+list(stab)+'<br>':''}
+ <details><summary>耐性・能力の比較</summary>
  <p>耐性　${resist.map(t=>types[t]+' ×'+eff(p,t)).join('、')||'なし'}</p>
  ${resist.length?'すべて同等以上の耐性を持つ他種　'+names(Q.filter(q=>resist.every(t=>eff(q,t)<=eff(p,t)))):''}
  <p>攻撃・素早さが両方同等以上　${names(Q.filter(q=>q.b[1]>=p.b[1]&&q.b[5]>=p.b[5]))}</p>
  <p>特攻・素早さが両方同等以上　${names(Q.filter(q=>q.b[3]>=p.b[3]&&q.b[5]>=p.b[5]))}</p>
- <p>HP×防御・HP×特防の実数値と高い方の攻撃実数値がすべて同等以上　${names(Q.filter(q=>{let a=stats(p,l),b=stats(q,l);return [2,4].every(i=>b[0]*b[i]>=a[0]*a[i])&&Math.max(b[1],b[3])>=Math.max(a[1],a[3])}))}</p></details>
+ <p>物理耐久・特殊耐久・攻撃と特攻の高い方がすべて同等以上　${names(Q.filter(q=>{let a=stats(p,l),b=stats(q,l);return [2,4].every(i=>b[0]*b[i]>=a[0]*a[i])&&Math.max(b[1],b[3])>=Math.max(a[1],a[3])}))}</p></details>
  </div></section>
  <div class="grid"><article><h2>競合との違い</h2>
- <label>比較相手の進化段階<select id="stage"><option value="prefer">最終進化・無進化を優先</option><option value="only">最終進化・無進化のみ</option><option value="all">すべての進化段階を同等に扱う（従来方式）</option></select></label>
+ <label>比較相手の進化段階<select id="stage"><option value="prefer">最終進化・無進化を優先</option><option value="only">最終進化・無進化のみ</option><option value="all">進化段階を問わない</option></select></label>
  <label>比較相手の並び順<select id="order"><option value="similar">タイプ別・似ている順</option><option value="dex">図鑑番号順</option></select></label>
  <div class="row"><label>比較相手<select id="rival" aria-describedby="rivalHint"></select></label></div>
- <p id="rivalHint" class="note">第2世代の進化関係で判定します。条件に合う進化先は常に先頭です。進化段階を変更すると先頭の相手を選び直します。並び順だけの変更では相手を維持します。${ev.filter(q=>q.l>l).map(q=>q.n+'はLv.'+q.l+'から比較できます。').join('')}${skip.length?'指定除外　'+names(skip):''}</p><details><summary>似ている順の判定方法</summary>優先設定では最終進化・無進化の後に未進化・進化途中が続きます。それぞれタイプが完全一致、一部一致、共通なしの順です。各グループ内で、対象の技を相手が覚える割合を40％、共通技数を両者の技の総種類数で割った値を30％、種族値の近さ（各能力の小さい値÷大きい値の平均）を30％として比較します。同点なら図鑑番号順です。</details><div id="diff"></div></article>
- <article><h2>唯一の技構成</h2><p class="note">直接比較とは別に判定します。「進化先・指定除外も含む全種」以外では進化先と指定した種を除きます。</p>
+ <p id="rivalHint" class="note">${ev.filter(q=>q.l>l).map(q=>q.n+'はLv.'+q.l+'から。').join('')}${skip.length?'指定除外　'+names(skip):''}</p><details><summary>並び順の決め方</summary>条件に合う進化先が先頭。優先設定では次に最終進化・無進化が続きます。似ている順はタイプ完全一致、一部一致、共通なしの順。各群で対象の技を覚える割合40％、共通技数÷両者の技の総種類数30％、種族値の近さ（各能力の小さい値÷大きい値の平均）30％で評価し、同点は図鑑番号順。</details><div id="diff"></div></article>
+ <article><h2>唯一の技構成</h2><p class="note">「全種」以外は進化先・指定種を除外。</p>
  <label>比較範囲<select id="scope"></select></label>
- <div class="row"><label><input id="finalOnly" type="checkbox"> 最終進化・無進化ポケモンに限定する（技構成の比較相手のみ）</label></div>
- <div class="row" ${p.anc.length?'':'style="display:none"'}><label><input id="omitAncestors" type="checkbox"> 進化前のポケモンを除外（${names(p.anc.map(i=>P[i-1]))}）</label></div>
+ <div class="row"><label><input id="finalOnly" type="checkbox"> 最終進化・無進化のみ</label></div>
+ <div class="row" ${p.anc.length?'':'style="display:none"'}><label><input id="omitAncestors" type="checkbox"> 進化前を除外（${names(p.anc.map(i=>P[i-1]))}）</label></div>
  <p class="note" role="status" id="scopeInfo"></p>
- <p class="note">「共通タイプを持つポケモン」は${p.t.map(t=>types[t]).join('または')}を含む全種です。完全一致も含め、各種を1回だけ数えます。</p>
- <label>技構成の並び順<select id="sortSets"><option value="usage">城の使用・採用実績順</option><option value="rare">技数・習得種の少ない順（従来）</option></select></label>
- <details><summary>実績順の根拠と集計範囲</summary>城の対戦ログ100戦（2026年12月23～27日、日本時間）から、相手側が技を使った試合数とAlphaRedの手持ち6匹にその技があった試合数を足しています。各側で1戦につき1回まで。全種共通の技単位の集計で、構成自体の採用率や勝率は示しません。未観測の技が少ない構成、次に技数が少ない構成を優先し、同条件なら実績の多い技から順に比較します。</details>
+
+ <label>技構成の並び順<select id="sortSets"><option value="usage">城の使用・採用実績順</option><option value="rare">技数・習得種の少ない順</option></select></label>
+ <details><summary>唯一性と実績順の判定</summary><p>他種が再現できず、どの1技を除いても唯一でなくなる最小構成（最大4技）を表示します。共通タイプは1タイプ以上の一致を指します。</p>城100戦（2026年12月23～27日）の相手の使用試合数とAlphaRedの採用試合数を技ごとに合算。実績ゼロの技が少ない順、次に技数が少ない順、最後に実績の多い順です。</details>
  <div id="sets"></div>
- <details><summary>技を指定して再現できる相手を検索</summary><div id="pick">${[1,2,3,4].map(i=>'<label>技'+i+'<select><option value="">未指定</option>'+p.m.map(m=>'<option value="'+m+'">'+move(m)+'</option>').join('')+'</select></label>').join('')}</div><p role="status" id="check"></p><div id="altCheck"></div></details></article></div>
+ <details><summary>技を指定して検索</summary><div id="pick">${[1,2,3,4].map(i=>'<label>技'+i+'<select><option value="">未指定</option>'+p.m.map(m=>'<option value="'+m+'">'+move(m)+'</option>').join('')+'</select></label>').join('')}</div><p role="status" id="check"></p><div id="altCheck"></div></details></article></div>
  <section><h2>実戦で変わること</h2><div id="battle"></div></section>
  <section><h2>習得技と両立制限</h2><details><summary>習得技 ${p.m.length}件</summary>${list(p.m)}</details>
- <details><summary>Lv.${l}で両立できない組み合わせ ${rules.length}件</summary><ul>${rules.map(([a,h])=>'<li>'+a.map(move).join(' ＋ ')+(h===256?'（全レベル不可）':'（Lv.'+h+'以上）')+'</li>').join('')}</ul></details>
+ <details><summary>Lv.${l}の両立制限 ${rules.length}件</summary><ul>${rules.map(([a,h])=>'<li>'+a.map(move).join(' ＋ ')+(h===256?'（全レベル不可）':'（Lv.'+h+'以上）')+'</li>').join('')}</ul></details>
  <p><a id="link">この検索結果へのリンク</a></p></section>`);
  function link(){
  const u=new URLSearchParams({id:p.i,lv:l,except:skip.map(q=>q.i).join(','),vs:$('rival').value,scope:$('scope').value});
@@ -445,32 +455,32 @@ function render(p,l,skip,focus){
  html('diff',`<h3 class="under">${p.n}と${q.n}の比較</h3>
  ${verdict(p,q,l,only,both)}
  ${items[p.i]||items[q.i]?'<p>専用道具<br>'+p.n+'　'+(items[p.i]||'なし')+'<br>'+q.n+'　'+(items[q.i]||'なし')+'</p>':''}
- <p>${p.n}が覚えて${q.n}が覚えない技</p>${only.map(m=>tag(move(m))).join('')||'なし'}
+ <h4>${p.n}だけが覚える技（${only.length}件）</h4>${only.map(m=>tag(move(m))).join(' ')}
  ${evidence(p,q,only,both,l)}
- <details><summary>相手だけが覚える技と両立の差</summary><p>${list(q.m.filter(m=>!p.set.has(m)))}</p>共通技のうち${p.n}だけが両立可能　${both.map(([a])=>a.map(move).join('＋')).join('、')||'なし'}</details>
- <table><caption>種族値の比較</caption><thead><tr><th>能力</th><th>${p.n}</th><th>${q.n}</th><th>差</th></tr></thead><tbody>${labels.map((v,i)=>'<tr><th scope="row">'+v+'</th><td>'+bars(p.b[i],'')+'</td><td>'+bars(q.b[i],'alt')+'</td><td>'+(delta[i]>0?'+':'')+delta[i]+'</td></tr>').join('')}</tbody></table>
- <small>差は${p.n}を基準に表示。数値差の実例は「実戦で変わること」で確認できます。</small>`);
+ <details><summary>${q.n}だけが覚える技・両立の差</summary><p>${list(q.m.filter(m=>!p.set.has(m)))}</p>共通技のうち${p.n}だけが両立可能　${both.map(([a])=>a.map(move).join('＋')).join('、')||'なし'}</details>
+ <table><caption>種族値の比較</caption><thead><tr><th>能力</th><th>${p.n}</th><th>${q.n}</th><th>差（${p.n}－${q.n}）</th></tr></thead><tbody>${labels.map((v,i)=>'<tr><th scope="row">'+v+'</th><td>'+bars(p.b[i],'')+'</td><td>'+bars(q.b[i],'alt')+'</td><td>'+(delta[i]>0?'+':'')+delta[i]+'</td></tr>').join('')}</tbody></table>
+ `);
  battle(p,q,l);link()
  }
  function sets(){
  const scope=$('scope').value;
  const R=scopes.find(g=>g.id===scope).members;
  const prev=R.filter(q=>p.anc.includes(q.i));
- $('scopeInfo').textContent='比較対象は他'+R.length+'種です。'+($('finalOnly').checked?'最終進化・無進化に限定しています。':!p.anc.length?'':$('omitAncestors').checked?'この範囲でも進化前を除外しています。':prev.length?'進化前の'+names(prev)+'を含みます。':'この範囲には進化前がいません。');
+ $('scopeInfo').textContent='比較対象　他'+R.length+'種'+(prev.length?'（進化前の'+names(prev)+'を含む）':'');
  const copy=R.filter(q=>covers(p,q,l));
- html('sets',`${R.length?'<small>比較対象のどの種も再現できない最小構成を、最大4技まで検索します。</small>':''}<details><summary>比較対象の一覧（${R.length}種）</summary><ul>${R.map(q=>'<li>'+q.n+'（'+q.t.map(t=>types[t]).join('・')+'）</li>').join('')}</ul></details><div id="results"></div><button id="more" hidden>さらに20件表示</button><div id="count" role="status"></div>`);
+ html('sets',`<details><summary>比較対象の一覧</summary><ul>${R.map(q=>'<li>'+q.n+'（'+q.t.map(t=>types[t]).join('・')+'）</li>').join('')}</ul></details><div id="results"></div><button id="more" hidden>さらに20件表示</button><div id="count" role="status"></div>`);
  const it=unique(p,R,l,4,$('sortSets').value);let next=it.next(),num=0;
  function page(){
  let rows='';
  for(let i=0;i<20&&!next.done;i++,next=it.next()){num++;rows+='<li>'+next.value.map(move).join(' ＋ ')+alternatives(R,next.value,l)+'</li>'}
  if(rows)$('results').insertAdjacentHTML('beforeend','<ul>'+rows+'</ul>');
  $('more').hidden=next.done;
- $('count').textContent=!R.length?'比較相手がいません。':num?num+'件表示'+(next.done?'（全件）':'（続きあり）'):copy.length?'全技構成を再現可能　'+names(copy):'4技以内の唯一の構成はありません。'
+ $('count').textContent=!R.length?'比較対象なし。範囲を広げてください。':num?num+'件表示'+(next.done?'（全件）':'（続きあり）'):copy.length?'全技構成を再現可能　'+names(copy):'4技以内で該当なし'
  }
  $('more').onclick=page;page();
  function check(){
  const a=[...$('pick').querySelectorAll('select')].map(x=>x.value).filter(Boolean);
- $('check').textContent=!a.length?'':new Set(a).size<a.length?'同じ技が重複しています。':!legal(p,a,l)?'このレベルでは両立できません。':!R.length?'比較相手がいません。':'再現できる他種　'+names(R.filter(q=>legal(q,a,l)))+'。この構成を使える比較範囲で単独最高の種族値　'+(labels.filter((_,i)=>R.every(q=>!legal(q,a,l)||q.b[i]<p.b[i])).join('、')||'なし');html('altCheck','');
+ $('check').textContent=!a.length?'':new Set(a).size<a.length?'技が重複しています。':!legal(p,a,l)?'このレベルでは両立できません。':!R.length?'比較相手がいません。':'再現できる他種　'+names(R.filter(q=>legal(q,a,l)))+'。再現可能な種の中で単独最高の種族値　'+(labels.filter((_,i)=>R.every(q=>!legal(q,a,l)||q.b[i]<p.b[i])).join('、')||'なし');html('altCheck','');
  if(a.length&&new Set(a).size===a.length&&legal(p,a,l))html('altCheck',alternatives(R,a,l));
  }
  $('pick').onchange=check;check();link()
@@ -483,10 +493,10 @@ function battle(p,q,l){
  html('battle',`<div class="line"><label>共通の攻撃技（五十音順）<select id="attack">${moves.map(m=>'<option value="'+m+'">'+move(m)+'</option>').join('')||'<option value="">該当なし</option>'}</select></label>
  <label>対戦相手のレベル<select id="dl">${levels}</select></label>
  <label><input id="held" type="checkbox" ${items[p.i]||items[q.i]?'checked':'disabled'}> 専用道具を各自に適用</label></div>
- <p class="note">共通技は威力が最も高い技を初期選択します。同威力なら技名順です。</p>
+
  <p class="note">${[p,q].filter(x=>items[x.i]).map(x=>x.n+'　'+items[x.i]).join(' ／ ')}</p>
  <div id="brief" role="status"></div><div id="examples"></div><div id="received"></div><div id="metrics"></div>
- <details><summary>計算の前提と対象外の効果</summary>個体値15、努力レベル63の理論値。道具は比較する2種のみ。通常命中・非急所・天候なし、壁、状態異常、回復、追加効果、反動を無視。通常威力の単発ダメージを繰り返した場合の最少～確定の攻撃回数を示します。じばく等の再使用可否や、技ごとの発動条件は考慮しません。めざめるパワー・連続技・固定ダメージ等を除外。相手と同種の対面も含めます。先手は優先度が同じ場合。実戦での勝敗は判定しません。</details>`);
+ <details><summary>ダメージ計算の条件</summary>個体値15、努力レベル63。道具は比較する2種のみ。命中・非急所で単発技を繰り返した場合の最少～確定の攻撃回数です。天候・壁・状態異常・回復・追加効果・反動・発動条件・再使用制限は無視。めざめるパワー・連続技・固定ダメージ等は除外。同種対面を含み、行動順は同じ優先度で比較。</details>`);
  $('dl').value=l;
  $('attack').value=strongest(moves);
  function run(event){
@@ -501,18 +511,18 @@ function battle(p,q,l){
  (a.ko!==b.ko||a.fast!==b.fast?rows:other).push(row)
  }
  const show=r=>'<div class="scroll"><table><thead><tr><th>対戦相手</th><th>'+p.n+'</th><th>'+q.n+'</th></tr></thead><tbody>'+r.join('')+'</tbody></table></div>';
- $('brief').textContent=m?move(m)+'を'+V.length+'種に使用。ダメージ範囲に差が出る相手 '+range+'種。確定数が少ないのは'+p.n+'が'+better+'種、'+q.n+'が'+(ko-better)+'種。':'';
- if(!m)$('brief').textContent='比較できる共通攻撃技がありません。';
+ $('brief').textContent=m?move(m)+'　ダメージ範囲に差あり '+V.length+'種中'+range+'種。確定数で有利　'+p.n+'が'+better+'種、'+q.n+'が'+(ko-better)+'種。':'';
+ if(!m)$('brief').textContent='計算対象の共通技なし';
 
 
  html('examples',`<p class="under">素早さ実数値　${p.n} ${s} ／ ${q.n} ${t}</p>
  ${speed.length?'<details><summary>行動順が変わる相手 '+speed.length+'種</summary><ul>'+speed.map(v=>'<li>'+v.n+'　'+order(s-stats(v,dl)[5])+' ／ '+order(t-stats(v,dl)[5])+'</li>').join('')+'</ul></details>':'行動順が変わる相手なし'}
- ${m?'<h3 class="under">'+move(m)+'で最少または確定の攻撃回数が変わる相手　'+rows.length+'種</h3><p>括弧内は城100戦で相手の手持ちに入った試合数。多い順、同数は図鑑番号順です。選出数ではありません。</p>'+(rows.length?show(rows.slice(0,4)):'')+(rows.length>4?'<details><summary>残り'+(rows.length-4)+'種</summary>'+show(rows.slice(4))+'</details>':'')+'<details><summary>攻撃回数が変わらない相手 '+other.length+'種</summary>'+show(other)+'</details>':'共通の計算対象技がありません。'}`)
+ ${m?'<h3 class="under">'+move(m)+'で攻撃回数が変わる相手　'+rows.length+'種</h3><p>括弧内は城100戦での相手の手持ち採用数。</p>'+(rows.length?show(rows.slice(0,4)):'')+(rows.length>4?'<details><summary>残り'+(rows.length-4)+'種</summary>'+show(rows.slice(4))+'</details>':'')+'<details><summary>攻撃回数が変わらない相手 '+other.length+'種</summary>'+show(other)+'</details>':''}`)
  if(event&&event.target===$('attack'))return;
  html('metrics',metrics(p,q,l,h)+hpPanel(p,q,l,dl,V)+incomingExamples(p,q,l,dl,h,sorted));hpEvents(p,q,l,dl);
  html('received','');
  const threats=V.filter(x=>x.m.some(regular));
- $('received').insertAdjacentHTML('beforeend','<details><summary>被ダメージ・確定耐えを比較</summary><div class="line"><label>攻撃側<select id="foe">'+options(threats)+'</select></label><label>攻撃技（威力順）<select id="incoming"></select></label></div><div id="survive" role="status"></div><small>攻撃側の持ち物なし。比較する2種は専用道具の設定を反映します。</small></details>');
+ $('received').insertAdjacentHTML('beforeend','<details><summary>被ダメージ・確定耐えを比較</summary><div class="line"><label>攻撃側<select id="foe">'+options(threats)+'</select></label><label>攻撃技（威力順）<select id="incoming"></select></label></div><div id="survive" role="status"></div><small>攻撃側は道具なし。</small></details>');
  function incoming(){
  const v=find($('foe').value);
  const a=v.m.filter(regular).sort((a,b)=>M[b][2]-M[a][2]);
